@@ -50,6 +50,6 @@ for dir in "${dirs[@]}"; do
     echo "Licensed under the MIT License, see LICENSE."
   } > "$STAGE/$dir/README.md"
 
-  (cd "$STAGE" && zip -rq "$OLDPWD/$zipfile" "$dir" -x '*/.*' '*~' '*.bak')
+  (cd "$STAGE" && zip -rq "$OLDPWD/$zipfile" "$dir" -x '*/.*' '*~' '*.bak' '*.py')
   echo "built: $zipfile"
 done

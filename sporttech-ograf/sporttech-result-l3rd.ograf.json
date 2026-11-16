@@ -1,0 +1,299 @@
+{
+    "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+    "id": "sporttech-result-l3rd",
+    "version": "1.0.12",
+    "name": "sporttech.io – Live result lower third",
+    "description": "Shows the most recently published routine of a sporttech.io event (trampoline / DMT / tumbling / synchro): rank, athlete, club or nation, D, E, T, H, penalty and total. Data is fetched live from the event's OVS API. With 'Auto show' enabled the graphic animates in on every new result and out after the hold time. Custom action 'showTable' shows the current standings of a stage as a full-screen table or as a compact table on the left or right.",
+    "author": {
+        "name": "sporttech.io lower third"
+    },
+    "main": "graphic.mjs",
+    "thumbnails": [
+        {
+            "file": "thumbnail.png",
+            "resolution": {
+                "width": 1280,
+                "height": 720
+            }
+        }
+    ],
+    "supportsRealTime": true,
+    "supportsNonRealTime": false,
+    "stepCount": 1,
+    "customActions": [
+        {
+            "id": "showLatest",
+            "name": "Show latest result",
+            "description": "Show the latest published result again, with the auto-hide timer.",
+            "schema": null
+        },
+        {
+            "id": "showTable",
+            "name": "Show score table",
+            "description": "Show the current standings of a stage. Updates live while on air. Full layout pages automatically; compact shows the top rows plus the athlete who scored last.",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "stageId": {
+                        "type": "integer",
+                        "title": "Stage ID",
+                        "description": "Stage to show (number from …/ovs/stages/<id>/results). Leave empty for the stage of the latest result.",
+                        "minimum": 0
+                    },
+                    "layout": {
+                        "type": "string",
+                        "title": "Layout",
+                        "gddType": "select",
+                        "enum": [
+                            "full",
+                            "compact-left",
+                            "compact-right"
+                        ],
+                        "gddOptions": {
+                            "labels": {
+                                "full": "Full table",
+                                "compact-left": "Compact, left",
+                                "compact-right": "Compact, right"
+                            }
+                        },
+                        "default": "full"
+                    },
+                    "rows": {
+                        "type": "integer",
+                        "title": "Rows",
+                        "description": "Rows per page (full, default 10) or rows shown (compact, default 8).",
+                        "minimum": 3,
+                        "maximum": 14
+                    },
+                    "pageSeconds": {
+                        "type": "number",
+                        "title": "Page every (s)",
+                        "description": "Full layout: seconds per page when there are more rows than fit. 0 = first page only.",
+                        "minimum": 0,
+                        "default": 8
+                    },
+                    "holdSeconds": {
+                        "type": "number",
+                        "title": "Hold time (s)",
+                        "description": "Hide automatically after this many seconds. 0 = until hidden.",
+                        "minimum": 0,
+                        "default": 0
+                    }
+                }
+            }
+        },
+        {
+            "id": "hideTable",
+            "name": "Hide score table",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "layout": {
+                        "type": "string",
+                        "title": "Which table",
+                        "enum": [
+                            "all",
+                            "full",
+                            "compact"
+                        ],
+                        "default": "all"
+                    }
+                }
+            }
+        }
+    ],
+    "actionDurations": [
+        {
+            "type": "playAction",
+            "duration": 900
+        },
+        {
+            "type": "updateAction",
+            "duration": 600
+        },
+        {
+            "type": "stopAction",
+            "duration": 500
+        },
+        {
+            "type": "customAction",
+            "customActionId": "showLatest",
+            "duration": 900
+        },
+        {
+            "type": "customAction",
+            "customActionId": "showTable",
+            "duration": 800
+        },
+        {
+            "type": "customAction",
+            "customActionId": "hideTable",
+            "duration": 350
+        }
+    ],
+    "schema": {
+        "type": "object",
+        "properties": {
+            "eventId": {
+                "type": "string",
+                "title": "sporttech event",
+                "description": "Event ID (UUID) or any sporttech.io event URL, e.g. https://sporttech.io/events/0aaa0cc5-bc38-4ce6-6dd0-eff5a170a7ed/ovs/",
+                "gddType": "single-line",
+                "default": ""
+            },
+            "ovsUrl": {
+                "type": "string",
+                "title": "OVS URL override",
+                "description": "Optional. Base URL of a local OVS server or a CORS proxy, e.g. http://192.168.1.10:48145 or http://localhost:8787/events/<id>/ovs. Overrides 'sporttech event'.",
+                "gddType": "single-line",
+                "default": ""
+            },
+            "stageIds": {
+                "type": "string",
+                "title": "Only stage IDs",
+                "description": "Optional, comma-separated. Only show results from these stages (e.g. one trampoline panel while DMT runs in parallel).",
+                "gddType": "single-line",
+                "default": ""
+            },
+            "competitionIds": {
+                "type": "string",
+                "title": "Only competition IDs",
+                "description": "Optional, comma-separated competition IDs.",
+                "gddType": "single-line",
+                "default": ""
+            },
+            "autoShow": {
+                "type": "boolean",
+                "title": "Auto show on new result",
+                "default": true,
+                "description": "Show the lower third on every newly published result. While on, every appearance – also via play – fades out after the hold time. Off: play shows the latest result until stop."
+            },
+            "holdSeconds": {
+                "type": "number",
+                "title": "Hold time (s)",
+                "description": "With Auto show on: how long the lower third stays on air (also after play). 0 = until stopped.",
+                "minimum": 0,
+                "default": 8
+            },
+            "showBreakdown": {
+                "type": "boolean",
+                "title": "Show D / E / T / H",
+                "default": true
+            },
+            "showSubline": {
+                "type": "boolean",
+                "title": "Show competition / stage line",
+                "default": true
+            },
+            "foregroundColor": {
+                "type": "string",
+                "title": "Colour: foreground",
+                "description": "Text. Secondary text, dividers and table stripes are derived from it.",
+                "gddType": "color-rrggbb",
+                "pattern": "^#[0-9a-f]{6}$",
+                "default": "#ffffff"
+            },
+            "backgroundColor": {
+                "type": "string",
+                "title": "Colour: background",
+                "description": "Panels and tables. Last two digits = opacity (ff = solid). Sub-line and shadow are derived from it.",
+                "gddType": "color-rrggbbaa",
+                "pattern": "^#[0-9a-f]{8}$",
+                "default": "#0c121af0"
+            },
+            "accentColor": {
+                "type": "string",
+                "title": "Colour: accent",
+                "description": "Rank box, total, bars, highlighted row, rank numbers, LIVE badge. Text on the accent automatically uses foreground or background, whichever is more readable.",
+                "gddType": "color-rrggbb",
+                "pattern": "^#[0-9a-f]{6}$",
+                "default": "#00a3e0"
+            },
+            "compactMargin": {
+                "type": "number",
+                "title": "Compact table: distance from screen edge",
+                "description": "Distance between the compact table and the left/right edge, in pixels at 1920×1080 (scales with the output resolution). Default 120.",
+                "minimum": 0,
+                "maximum": 800,
+                "default": 120
+            },
+            "transport": {
+                "type": "string",
+                "title": "Connection",
+                "enum": [
+                    "sse",
+                    "poll"
+                ],
+                "description": "sse = live push stream (recommended; reconnects automatically, never polls). poll = re-download the whole event every 'Poll interval' seconds – only for setups where SSE cannot work, causes much more traffic.",
+                "default": "sse"
+            },
+            "pollSeconds": {
+                "type": "number",
+                "title": "Poll interval (s)",
+                "minimum": 1,
+                "default": 3
+            },
+            "labelTotal": {
+                "type": "string",
+                "title": "Label: total",
+                "gddType": "single-line",
+                "default": "Total"
+            },
+            "labelRoutine": {
+                "type": "string",
+                "title": "Label: routine",
+                "gddType": "single-line",
+                "default": "Routine"
+            },
+            "labelStageTotal": {
+                "type": "string",
+                "title": "Label: stage total",
+                "gddType": "single-line",
+                "default": "Stage total"
+            },
+            "labelPenalty": {
+                "type": "string",
+                "title": "Label: penalty",
+                "gddType": "single-line",
+                "default": "Pen"
+            },
+            "labelRoutineShort": {
+                "type": "string",
+                "title": "Label: routine (short, table header)",
+                "gddType": "single-line",
+                "default": "R"
+            },
+            "labelNoResults": {
+                "type": "string",
+                "title": "Label: no results",
+                "gddType": "single-line",
+                "default": "No results yet"
+            },
+            "competitionNames": {
+                "type": "array",
+                "title": "Competition name overrides",
+                "description": "Optional. Replace competition titles from sporttech with your own. 'sporttech name' is the title exactly as in sporttech (case and extra spaces ignored) or the competition ID; 'display name' is shown instead. Competitions without a row keep their sporttech name.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "sporttech": {
+                            "type": "string",
+                            "title": "sporttech name or ID",
+                            "gddType": "single-line"
+                        },
+                        "display": {
+                            "type": "string",
+                            "title": "Display name",
+                            "gddType": "single-line"
+                        }
+                    },
+                    "required": [
+                        "sporttech",
+                        "display"
+                    ]
+                },
+                "default": []
+            }
+        }
+    }
+}

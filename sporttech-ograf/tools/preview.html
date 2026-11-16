@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sporttech.io lower third – OGraf preview</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #1b1e23; color: #ddd; display: grid; grid-template-columns: 340px 1fr; height: 100vh; }
+  aside { padding: 16px; overflow: auto; background: #23272e; border-right: 1px solid #333; }
+  aside h1 { font-size: 15px; margin: 0 0 12px; }
+  label { display: block; margin: 8px 0 2px; font-size: 12px; color: #aaa; }
+  input[type=text], input[type=number], select { width: 100%; box-sizing: border-box; padding: 5px 6px; background: #15181c; color: #eee; border: 1px solid #3a3f47; border-radius: 4px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+  button { padding: 7px 12px; border: 0; border-radius: 4px; background: #3d6df2; color: #fff; cursor: pointer; }
+  button.sec { background: #3a3f47; }
+  main { display: grid; place-items: center; overflow: hidden; }
+  #stage { width: 1920px; height: 1080px; position: relative; transform-origin: 0 0; background: radial-gradient(ellipse at 30% 20%, #6b7f99, #2a3442 60%, #11161d); }
+  #stage.checker { background: repeating-conic-gradient(#666 0 25%, #888 0 50%) 0 0/40px 40px; }
+  #wrap { position: relative; }
+  table.ov { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  table.ov td { padding: 2px; } table.ov input { width: 100%; box-sizing: border-box; }
+  table.ov th { font-size: 11px; color: #888; text-align: left; font-weight: 500; }
+  button.mini { padding: 3px 8px; font-size: 12px; }
+  #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; color: #9ab; margin-top: 10px; max-height: 200px; overflow: auto; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>OGraf preview – <span id="gname"></span></h1>
+  <form id="form"></form>
+  <div class="row">
+    <button id="load">load()</button>
+    <button id="play">playAction</button>
+    <button id="stop">stopAction</button>
+    <button id="update" class="sec">updateAction</button>
+    <button id="custom" class="sec">showLatest</button>
+    <button id="bg" class="sec">bg</button>
+  </div>
+  <h1 style="margin-top:18px">Score table (customAction showTable)</h1>
+  <label>Stage</label><select id="tStage"><option value="">latest result's stage</option></select>
+  <label>Layout</label><select id="tLayout"><option value="full">Full table</option><option value="compact-left">Compact, left</option><option value="compact-right">Compact, right</option></select>
+  <label>Rows (empty = default)</label><input type="number" id="tRows">
+  <div class="row">
+    <button id="tShow">showTable</button>
+    <button id="tHide" class="sec">hideTable</button>
+    <button id="tRefresh" class="sec">↻ stages</button>
+  </div>
+  <div id="status" style="margin-top:10px;font-size:12px;color:#9ab;white-space:pre-wrap"></div>
+  <div id="log"></div>
+</aside>
+<main><div id="wrap"><div id="stage" class="checker"></div></div></main>
+<script type="module">
+  const MANIFEST = "../sporttech-result-l3rd.ograf.json";
+  const manifest = await (await fetch(MANIFEST)).json();
+  document.getElementById("gname").textContent = manifest.name;
+  const props = manifest.schema.properties;
+  const qs = new URLSearchParams(location.search);
+  const form = document.getElementById("form");
+  for (const [key, p] of Object.entries(props)) {
+    const v = qs.has(key) ? qs.get(key) : p.default;
+    let html;
+    if (p.type === "array") {
+      const cols = Object.entries(p.items.properties);
+      form.insertAdjacentHTML("beforeend", `<label>${p.title || key}</label>
+        <table class="ov" data-key="${key}"><thead><tr>${cols.map(([, c]) => `<th>${c.title}</th>`).join("")}<th></th></tr></thead><tbody></tbody></table>
+        <div class="row" style="margin:6px 0"><button type="button" class="sec mini" data-add="${key}">+ row</button>
+        <button type="button" class="sec mini" data-fill="${key}">+ all competitions from event</button></div>`);
+      const rows = qs.has(key) ? JSON.parse(qs.get(key)) : p.default || [];
+      rows.forEach((r) => addRow(key, r));
+      continue;
+    }
+    if (p.type === "boolean") html = `<input type="checkbox" name="${key}" ${String(v) === "true" ? "checked" : ""}>`;
+    else if (p.enum) html = `<select name="${key}">${p.enum.map((o) => `<option ${o === v ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    else if (String(p.gddType || "").startsWith("color-"))
+      html = `<div style="display:flex;gap:6px;align-items:center"><span class="sw" style="flex:0 0 22px;height:22px;border-radius:3px;border:1px solid #555;background:${v}"></span><input type="text" name="${key}" value="${v ?? ""}"></div>`;
+    else html = `<input type="${p.type === "number" ? "number" : "text"}" name="${key}" value="${v ?? ""}">`;
+    form.insertAdjacentHTML("beforeend", `<label>${p.title || key}</label>${html}`);
+  }
+  function addRow(key, values = {}) {
+    const cols = Object.keys(props[key].items.properties);
+    const tr = document.createElement("tr");
+    tr.innerHTML = cols.map((c) => `<td><input type="text" data-col="${c}"></td>`).join("") + `<td><button type="button" class="sec mini">✕</button></td>`;
+    cols.forEach((c) => (tr.querySelector(`[data-col="${c}"]`).value = values[c] ?? ""));
+    tr.querySelector("button").onclick = () => tr.remove();
+    form.querySelector(`table[data-key="${key}"] tbody`).appendChild(tr);
+  }
+  form.addEventListener("click", (e) => {
+    const add = e.target.dataset.add, fill = e.target.dataset.fill;
+    if (add) addRow(add);
+    if (fill) {
+      const have = new Set([...form.querySelectorAll(`table[data-key="${fill}"] [data-col="sporttech"]`)].map((i) => i.value.trim()));
+      const seen = new Set();
+      for (const s of window.__graphic?.()?.getStages?.() || []) {
+        if (seen.has(s.sporttechTitle) || have.has(s.sporttechTitle)) continue;
+        seen.add(s.sporttechTitle);
+        addRow(fill, { sporttech: s.sporttechTitle, display: "" });
+      }
+    }
+  });
+  form.addEventListener("input", (e) => {
+    const sw = e.target.previousElementSibling;
+    if (sw?.classList.contains("sw")) sw.style.background = e.target.value;
+  });
+  const data = () => Object.fromEntries(Object.entries(props).map(([k, p]) => {
+    if (p.type === "array") {
+      return [k, [...form.querySelectorAll(`table[data-key="${k}"] tbody tr`)].map((tr) =>
+        Object.fromEntries([...tr.querySelectorAll("[data-col]")].map((i) => [i.dataset.col, i.value]))
+      ).filter((r) => Object.values(r).some((v) => v.trim()))];
+    }
+    const el = form.elements[k];
+    return [k, p.type === "boolean" ? el.checked : p.type === "number" ? Number(el.value) : el.value];
+  }));
+
+  const log = (m) => { const l = document.getElementById("log"); l.textContent = `${new Date().toLocaleTimeString()} ${m}\n` + l.textContent; };
+  const stage = document.getElementById("stage");
+  const fit = () => {
+    const main = document.querySelector("main").getBoundingClientRect();
+    const s = Math.min((main.width - 20) / 1920, (main.height - 20) / 1080);
+    stage.style.transform = `scale(${s})`;
+    document.getElementById("wrap").style.cssText = `width:${1920 * s}px;height:${1080 * s}px`;
+  };
+  addEventListener("resize", fit); fit();
+
+  const mod = await import(new URL(manifest.main, new URL(MANIFEST, location.href)).href);
+  const tag = "ograf-" + manifest.id.toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  if (!customElements.get(tag)) customElements.define(tag, mod.default);
+  let g;
+  const call = async (name, params) => { const r = await g?.[name](params); log(`${name} → ${JSON.stringify(r)}`); return r; };
+
+  async function load() {
+    if (g) { await g.dispose({}); g.remove(); }
+    g = document.createElement(tag);
+    g.style.cssText = "position:absolute;inset:0";
+    stage.appendChild(g);
+    await call("load", { data: data(), renderType: "realtime", renderCharacteristics: { resolution: { width: 1920, height: 1080 }, frameRate: 50 } });
+  }
+  document.getElementById("load").onclick = load;
+  document.getElementById("play").onclick = () => call("playAction", {});
+  document.getElementById("stop").onclick = () => call("stopAction", {});
+  document.getElementById("update").onclick = () => call("updateAction", { data: data() });
+  document.getElementById("custom").onclick = () => call("customAction", { id: "showLatest", payload: null });
+  document.getElementById("bg").onclick = () => stage.classList.toggle("checker");
+  const fillStages = () => {
+    const sel = document.getElementById("tStage"), keep = sel.value;
+    sel.length = 1;
+    for (const s of g?.getStages?.() || []) sel.add(new Option(s.label, s.id));
+    sel.value = keep;
+  };
+  document.getElementById("tRefresh").onclick = fillStages;
+  document.getElementById("tShow").onclick = () => {
+    const v = (id) => document.getElementById(id).value;
+    const payload = { layout: v("tLayout") };
+    if (v("tStage") !== "") payload.stageId = Number(v("tStage"));
+    if (v("tRows") !== "") payload.rows = Number(v("tRows"));
+    call("customAction", { id: "showTable", payload });
+  };
+  document.getElementById("tHide").onclick = () => call("customAction", { id: "hideTable", payload: { layout: "all" } });
+  setInterval(() => { if (document.getElementById("tStage").length <= 1) fillStages(); }, 1500);
+  setInterval(() => {
+    const st = g?.getStatus?.();
+    if (!st) return;
+    const x = st.stream;
+    document.getElementById("status").textContent = `Connection: ${st.state}${st.hasData ? " ✓ data" : ""} – ${st.detail}` +
+      (x ? `\nStream: ${(x.bytes / 1024).toFixed(0)} KB, ${x.events} events (${x.updates} updates, ${x.heartbeats} heartbeats, ${x.decodeErrors} decode errors)` : "");
+  }, 500);
+  window.__graphic = () => g;
+  if (qs.get("autoload") === "1") load();
+</script>
+</body>
+</html>
