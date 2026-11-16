@@ -1,0 +1,109 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "de.emisora.insta-stack",
+  "version": "1.2.0",
+  "name": "Insta Stack",
+  "description": "Polaroid-style photos fly in from the side and pile up in the chosen corner as a loose, randomly rotated stack, then a pill with the Instagram icon and channel name pops up (at an adjustable height). Play shows it; Stop (or a second Play) removes the pill and lets the photos drop off the bottom of the screen one after the other.",
+  "author": {
+    "name": "Emisora"
+  },
+  "main": "graphic.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "thumbnails": [
+    {
+      "file": "thumbs/insta-stack.png",
+      "resolution": {
+        "width": 640,
+        "height": 360
+      }
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "images": {
+        "type": "array",
+        "title": "Photos (up to 10)",
+        "description": "The photos shown as polaroids. The first one lands at the bottom of the stack, the last one on top.",
+        "maxItems": 10,
+        "items": {
+          "type": "string",
+          "gddType": "file-path/image-path",
+          "gddOptions": {
+            "extensions": [
+              "png",
+              "jpg",
+              "jpeg",
+              "webp",
+              "gif"
+            ]
+          }
+        },
+        "default": [],
+        "order": 1
+      },
+      "channel": {
+        "type": "string",
+        "title": "Instagram channel name",
+        "description": "With or without the leading @",
+        "default": "your_channel",
+        "order": 2
+      },
+      "position": {
+        "type": "string",
+        "title": "Position of the stack",
+        "enum": [
+          "bottom-left",
+          "bottom-right",
+          "top-left",
+          "top-right"
+        ],
+        "default": "bottom-left",
+        "order": 3
+      },
+      "pillVerticalPercent": {
+        "type": "number",
+        "title": "Pill: vertical position in % of the screen height (0 = top, 100 = bottom)",
+        "description": "Centre of the pill. Only the pill moves, the stack stays in its corner. Default 88 sits on the lower edge of a bottom stack; for a top position use roughly 38.",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 88,
+        "order": 4
+      },
+      "sizePercent": {
+        "type": "number",
+        "title": "Polaroid width in % of the screen width",
+        "minimum": 4,
+        "maximum": 40,
+        "default": 14,
+        "order": 5
+      },
+      "flySeconds": {
+        "type": "number",
+        "title": "Fly-in time per photo in seconds",
+        "minimum": 0.2,
+        "maximum": 5,
+        "default": 0.8,
+        "order": 6
+      },
+      "delaySeconds": {
+        "type": "number",
+        "title": "Delay between photos flying in, in seconds",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.3,
+        "order": 7
+      },
+      "dropDelaySeconds": {
+        "type": "number",
+        "title": "Delay between photos dropping, in seconds",
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0.15,
+        "order": 8
+      }
+    }
+  }
+}
