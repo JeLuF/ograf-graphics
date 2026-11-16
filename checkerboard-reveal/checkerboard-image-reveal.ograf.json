@@ -1,0 +1,78 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "checkerboard-image-reveal",
+  "version": "1.0.0",
+  "name": "Checkerboard Image Reveal",
+  "description": "Transition to a full-screen image: a wave of rounded tiles pops in from the screen centre, spinning and bouncing into place. Each tile shows its own part of the image, so the tiles assemble into the complete picture. Play shows the image and keeps it on screen; Stop (or a second Play) plays the sequence backwards and the tiles shrink away.",
+  "main": "graphic.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "image": {
+        "type": "string",
+        "title": "Full-screen image",
+        "description": "Image file or URL. It is placed on the whole screen according to the placement setting; each tile shows its part of it.",
+        "gddType": "file-path/image-path",
+        "gddOptions": {
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "gif",
+            "svg"
+          ]
+        },
+        "default": "",
+        "order": 1
+      },
+      "imageFit": {
+        "type": "string",
+        "title": "Image placement: zoom = fill the screen and crop, fit = whole image with bars, stretch = distort to the screen, center = original size, no scaling",
+        "enum": [
+          "zoom",
+          "fit",
+          "stretch",
+          "center"
+        ],
+        "default": "zoom",
+        "order": 2
+      },
+      "backgroundColor": {
+        "type": "string",
+        "title": "Background colour behind the image, with alpha (visible with fit / center; default transparent)",
+        "gddType": "color-rrggbbaa",
+        "default": "#00000000",
+        "order": 3,
+        "pattern": "^#[0-9a-f]{8}$"
+      },
+      "tileColumns": {
+        "type": "integer",
+        "title": "Tile columns (3-20; more columns = smaller tiles)",
+        "minimum": 3,
+        "maximum": 20,
+        "default": 8,
+        "order": 4
+      },
+      "waveSeconds": {
+        "type": "number",
+        "title": "Wave duration in seconds (time between the first tile in the centre and the last one in the corner)",
+        "minimum": 0,
+        "maximum": 10,
+        "default": 0.6,
+        "order": 5
+      },
+      "tileSeconds": {
+        "type": "number",
+        "title": "Duration of a single tile's pop-in in seconds",
+        "minimum": 0.1,
+        "maximum": 5,
+        "default": 0.5,
+        "order": 6
+      }
+    }
+  }
+}
