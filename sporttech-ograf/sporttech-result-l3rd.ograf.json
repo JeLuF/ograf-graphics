@@ -1,7 +1,7 @@
 {
     "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
     "id": "sporttech-result-l3rd",
-    "version": "1.0.12",
+    "version": "1.0.13",
     "name": "sporttech.io – Live result lower third",
     "description": "Shows the most recently published routine of a sporttech.io event (trampoline / DMT / tumbling / synchro): rank, athlete, club or nation, D, E, T, H, penalty and total. Data is fetched live from the event's OVS API. With 'Auto show' enabled the graphic animates in on every new result and out after the hold time. Custom action 'showTable' shows the current standings of a stage as a full-screen table or as a compact table on the left or right.",
     "author": {
@@ -256,6 +256,13 @@
                 "title": "Label: penalty",
                 "gddType": "single-line",
                 "default": "Pen"
+            },
+            "labelCorrection": {
+                "type": "string",
+                "title": "Label: correction",
+                "description": "Shown in an inverted box under the total when a published score was corrected.",
+                "gddType": "single-line",
+                "default": "Correction"
             },
             "labelRoutineShort": {
                 "type": "string",

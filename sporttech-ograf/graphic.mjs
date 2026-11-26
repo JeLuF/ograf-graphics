@@ -33,6 +33,7 @@ const DEFAULTS = {
   labelPenalty: "Pen",
   labelRoutineShort: "R",
   labelNoResults: "No results yet",
+  labelCorrection: "Correction",
   compactMargin: 120,
   competitionNames: [],
 };
@@ -126,7 +127,18 @@ const CSS = /* css */ `
   font-size: calc(var(--u) * 16); font-weight: 700; color: var(--ink-dim);
   letter-spacing: 0.14em; text-transform: uppercase;
 }
-.cell .v { font-size: calc(var(--u) * 31); font-weight: 600; margin-top: calc(var(--u) * 2); }
+.cell .v { font-size: calc(var(--u) * 31); font-weight: 600; margin-top: calc(var(--u) * 2); display: inline-block; transform-origin: 50% 55%; }
+
+/* "Correction" box under the total cell: inverted colours */
+.corr {
+  position: absolute; z-index: 1;
+  height: calc(var(--u) * 40);
+  display: none; align-items: center; justify-content: center;
+  background: var(--ink); color: var(--panel-solid);
+  font-size: calc(var(--u) * 18); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  white-space: nowrap;
+}
+.corr.show { display: flex; }
 .cell.pen .v { color: var(--penalty); }
 .total {
   width: calc(var(--u) * 204);
@@ -197,6 +209,7 @@ function deriveColors(fgHex, bgHex, accHex) {
     "--ink": rgba(fg),
     "--ink-dim": rgba(fg, 0.68),
     "--panel": rgba(bg, bg.a),
+    "--panel-solid": rgba(bg),
     "--panel-2": rgba(bg, bg.a * 0.85),
     "--accent": rgba(acc),
     "--accent-ink": rgba(accInk),
@@ -238,9 +251,10 @@ export default class SporttechResultLowerThird extends HTMLElement {
         <div class="rank" part="rank"></div>
         <div class="bar" part="bar"><div class="who"><div class="name"></div><div class="repr"></div></div><div class="scores"></div></div>
         <div class="sub" part="sub"></div>
+        <div class="corr" part="correction"></div>
       </div>`;
     const $ = (s) => this.shadowRoot.querySelector(s);
-    this.el = { l3: $(".l3"), rank: $(".rank"), bar: $(".bar"), who: $(".who"), name: $(".name"), repr: $(".repr"), scores: $(".scores"), sub: $(".sub") };
+    this.el = { l3: $(".l3"), rank: $(".rank"), bar: $(".bar"), who: $(".who"), name: $(".name"), repr: $(".repr"), scores: $(".scores"), sub: $(".sub"), corr: $(".corr") };
     const hooks = {
       anim: (...a) => this._anim(...a),
       labels: () => ({ total: this.data.labelTotal, routineShort: this.data.labelRoutineShort, noResults: this.data.labelNoResults }),
@@ -503,7 +517,37 @@ export default class SporttechResultLowerThird extends HTMLElement {
       sub += ` <span class="dot"></span> <span class="st">${esc(d.labelStageTotal)} <strong>${fmt.total(r.stageTotal)}</strong></span>`;
     }
     el.sub.innerHTML = sub;
+    this._placeCorrection(r);
     el.sub.classList.toggle("hidden", !d.showSubline || !parts.length);
+  }
+
+  /** Show/position the inverted "Correction" box exactly under the total cell. */
+  _placeCorrection(r) {
+    const { corr, bar, scores } = this.el;
+    const on = !!r?.correction;
+    corr.classList.toggle("show", on);
+    if (!on) return;
+    corr.textContent = this.data.labelCorrection;
+    const total = scores.querySelector(".cell.total");
+    if (!total) return;
+    corr.style.left = `${bar.offsetLeft + total.offsetLeft}px`;
+    corr.style.width = `${total.offsetWidth}px`;
+    corr.style.top = `${bar.offsetTop + bar.offsetHeight}px`;
+  }
+
+  _corrIn(skip, delay = 0) {
+    if (!this.el.corr.classList.contains("show")) return Promise.resolve();
+    return this._anim(this.el.corr, [{ transform: "translateY(-100%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], { duration: 350, delay }, skip);
+  }
+
+  /** The changed value(s) grow to 120 % and back, three times – scale only, so the cell keeps its size. */
+  _pulseChanged(r, skip) {
+    if (skip || !r?.correction) return;
+    for (const key of r.correction.changed) {
+      const v = this.el.scores.querySelector(`.cell.${key} .v`);
+      v?.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }],
+                 { duration: 600, iterations: 3, easing: "ease-in-out" });
+    }
   }
 
   // ---------------------------------------------------------------- animation
@@ -530,20 +574,23 @@ export default class SporttechResultLowerThird extends HTMLElement {
       this._anim(rank, [{ transform: "scaleY(0)", opacity: 0 }, { transform: "scaleY(1)", opacity: 1 }], { duration: 350 }, skip),
       this._anim(bar, [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)" }], { duration: 500, delay: 150 }, skip),
       this._anim(sub, [{ transform: "translateY(-100%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], { duration: 400, delay: 500 }, skip),
+      this._corrIn(skip, 650),
       ...this._content().map((n, i) =>
         this._anim(n, [{ opacity: 0, transform: "translateY(30%)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 350, delay: 380 + i * 45 }, skip)),
     ];
     await Promise.all(jobs);
+    this._pulseChanged(this.result, skip);
   }
 
   async _out(skip = false) {
     if (!this.onAir) return;
     this.onAir = false;
     this.autoShown = false;
-    const { l3, rank, bar, sub } = this.el;
+    const { l3, rank, bar, sub, corr } = this.el;
     const ease = { easing: "cubic-bezier(.6,0,.8,.2)" };
     await Promise.all([
       ...this._content().map((n) => this._anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, ...ease }, skip)),
+      this._anim(corr, [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-100%)", opacity: 0 }], { duration: 220, ...ease }, skip),
       this._anim(sub, [{ transform: "translateY(0)" }, { transform: "translateY(-100%)", opacity: 0 }], { duration: 250, ...ease }, skip),
       this._anim(bar, [{ clipPath: "inset(0 0% 0 0)" }, { clipPath: "inset(0 100% 0 0)" }], { duration: 300, delay: 120, ...ease }, skip),
       this._anim(rank, [{ transform: "scaleY(1)", opacity: 1 }, { transform: "scaleY(0)", opacity: 0 }], { duration: 200, delay: 300, ...ease }, skip),
@@ -553,10 +600,13 @@ export default class SporttechResultLowerThird extends HTMLElement {
 
   /** Change content while on air: fade out, re-layout (animating the width), fade in. */
   async _swap(r, skip = false) {
-    const { bar, rank } = this.el;
+    const { bar, rank, corr } = this.el;
     await Promise.all([
       ...this._content().map((n) => this._anim(n, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-20%)" }], { duration: 200 }, skip)),
       this._anim(rank, [{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }], { duration: 200 }, skip),
+      corr.classList.contains("show")
+        ? this._anim(corr, [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-100%)", opacity: 0 }], { duration: 200 }, skip)
+        : Promise.resolve(),
     ]);
     const w0 = bar.getBoundingClientRect().width;
     this._render(r);
@@ -564,9 +614,11 @@ export default class SporttechResultLowerThird extends HTMLElement {
     await Promise.all([
       this._anim(bar, [{ width: `${w0}px` }, { width: `${w1}px` }], { duration: 300, fill: "none" }, skip),
       this._anim(rank, [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 300 }, skip),
+      this._corrIn(skip, 250),
       ...this._content().map((n, i) =>
         this._anim(n, [{ opacity: 0, transform: "translateY(30%)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 300, delay: 60 + i * 35 }, skip)),
     ]);
+    this._pulseChanged(r, skip);
   }
 
   // Run graphic operations one at a time, in call order.

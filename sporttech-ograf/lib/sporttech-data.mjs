@@ -13,7 +13,7 @@
  *    arrays are replaced, objects merged.
  */
 
-export const VERSION = "1.0.12";
+export const VERSION = "1.0.13";
 const log = (...a) => console.info("[sporttech]", ...a);
 
 const FETCH_FLAGS = [
@@ -148,6 +148,32 @@ export function decodeScores(frame, rulesCode, stage = {}) {
   };
 }
 
+/** ChangeLog keys of a publish line → result/cell keys */
+const CHANGELOG_KEYS = { D: "d", E: "e", TMS: "t", DISP: "h", B: "bonus", P: "pen", T: "total" };
+
+/**
+ * Detect a corrected (re-published) routine from the frame's ChangeLog.
+ * Every publish writes a line like "(e17673) T: 44850, E: 120, D: 106, DISP: 850, TMS: 13750, B: 0, P: 0".
+ * With two or more such lines the routine was corrected; the last two are compared.
+ * Returns null, or { changed: ["d", ...] } – component keys first; "total" only if nothing else changed.
+ */
+export function parseCorrection(changeLog) {
+  if (!changeLog) return null;
+  const snaps = [];
+  for (const line of String(changeLog).split("\n")) {
+    const m = /\(e\d+\)\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const vals = {};
+    for (const [, k, v] of m[1].matchAll(/([A-Z]+):\s*(-?\d+)/g)) vals[k] = Number(v);
+    if (Object.keys(vals).length) snaps.push(vals);
+  }
+  if (snaps.length < 2) return null;
+  const [prev, cur] = snaps.slice(-2);
+  const keys = Object.keys(CHANGELOG_KEYS).filter((k) => k in cur && prev[k] !== cur[k]);
+  const parts = keys.filter((k) => k !== "T").map((k) => CHANGELOG_KEYS[k]);
+  return { changed: parts.length ? parts : keys.includes("T") ? ["total"] : [] };
+}
+
 /** Build the on-air result object for one frame, walking up the graph. */
 export function buildResult(model, frameId, names) {
   const C = (n) => model[n] || {};
@@ -175,6 +201,7 @@ export function buildResult(model, frameId, names) {
     rank: perf.Ranked === false ? null : perf.Rank_G || null,
     stageTotal: perf.MarkTTT_G != null ? perf.MarkTTT_G / 1000 : null,
     publishedAt: frame.LastPublishTime_G || "",
+    correction: parseCorrection(frame.ChangeLog),
     ...decodeScores(frame, ev.RulesCode, stage),
   };
 }
